@@ -18,7 +18,9 @@ typedef enum {
     NO_CONST,
     NO_OPBIN,
     NO_IDENT,
-    NO_CHAMADA  // Chamada de função: f(arg1, arg2, ...)
+    NO_CHAMADA,     // Chamada de função: f(arg1, arg2, ...)
+    NO_MENOR_IGUAL, // Açúcar sintático: A <= B
+    NO_MAIOR_IGUAL  // Açúcar sintático: A >= B
 } TipoNo;
 
 typedef struct Exp Exp;
@@ -44,6 +46,10 @@ struct Exp {
             Arg *argumentos; // Lista de argumentos reais (pode ser NULL)
             int numArgs;
         } chamada;           // NO_CHAMADA
+        struct {
+            Exp *esq;
+            Exp *dir;
+        } comp;              // NO_MENOR_IGUAL e NO_MAIOR_IGUAL
     } dados;
 };
 
@@ -64,7 +70,11 @@ typedef struct VarDecl {
 typedef enum {
     CMD_IF,
     CMD_WHILE,
-    CMD_ATRIB
+    CMD_ATRIB,
+    CMD_FOR,
+    CMD_ATRIB_COMP,
+    CMD_INC,
+    CMD_DEC
 } TipoCmd;
 
 typedef struct Cmd {
@@ -83,6 +93,20 @@ typedef struct Cmd {
             char *identificador;
             Exp *expressao;
         } cmdAtrib;
+        struct {
+            struct Cmd *init;
+            Exp *condicao;
+            struct Cmd *passo;
+            struct Cmd *corpo;
+        } cmdFor;
+        struct {
+            char *identificador;
+            Operador op;     // OP_SOMA, OP_SUB, OP_MULT ou OP_DIV
+            Exp *expressao;
+        } cmdAtribComp;
+        struct {
+            char *identificador;
+        } cmdIncDec;         // Usado por CMD_INC e CMD_DEC
     } dados;
     struct Cmd *prox;
 } Cmd;
@@ -124,6 +148,9 @@ Exp *criaConst(int valor);
 Exp *criaOpBin(Operador op, Exp *esq, Exp *dir);
 Exp *criaIdentificador(const char *nome);
 Exp *criaChamada(const char *nome, Arg *argumentos, int numArgs);
+Exp *criaMenorIgual(Exp *esq, Exp *dir);
+Exp *criaMaiorIgual(Exp *esq, Exp *dir);
+Exp *clonaExp(Exp *exp);
 Arg *criaArg(Exp *expressao);
 void liberaExp(Exp *exp);
 void liberaArgs(Arg *args);
@@ -153,6 +180,10 @@ void imprimeDecl(Decl *decl);
 Cmd *criaCmdIf(Exp *condicao, Cmd *blocoIf, Cmd *blocoElse);
 Cmd *criaCmdWhile(Exp *condicao, Cmd *corpo);
 Cmd *criaCmdAtrib(const char *nome, Exp *expressao);
+Cmd *criaCmdFor(Cmd *init, Exp *condicao, Cmd *passo, Cmd *corpo);
+Cmd *criaCmdAtribComp(const char *nome, Operador op, Exp *expressao);
+Cmd *criaCmdInc(const char *nome);
+Cmd *criaCmdDec(const char *nome);
 void liberaCmd(Cmd *cmd);
 void imprimeCmd(Cmd *cmd);
 
