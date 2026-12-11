@@ -9,6 +9,7 @@
 #include "tabela_simbolos.h"
 #include "analise_semantica.h"
 #include "gerador.h"
+#include "desugar.h"
 
 // Estruturas e Funções Auxiliares
 
@@ -110,6 +111,9 @@ static int executarPipelineCompilacao(const char *buffer, bool modoAssembly) {
 
     // Fase Semântica: valida escopos/funções e retorna a tabela populada para a síntese
     TabelaSimbolos *tabela = analisarSemantica(programa);
+
+    // Fase de Desugaring: converte extensões de açúcar sintático nos nós base de Fun
+    desugarProgram(programa);
 
     // Fase de Síntese: gera o Assembly x86-64 ou imprime a Árvore Sintática
     if (modoAssembly) {
