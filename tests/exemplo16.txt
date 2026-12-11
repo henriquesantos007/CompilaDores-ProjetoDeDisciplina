@@ -1,0 +1,19 @@
+var soma = 0;
+var i = 0;
+fun fatorial(n) {
+    var r = 1;
+    var k = 0;
+    for (k = 1; k <= n; k++) {
+        r *= k;
+    }
+    return r;
+}
+main {
+    for (i = 1; i <= 10; i++) {
+        soma += i;
+    }
+    for (i = 10; i >= 1; i -= 3) {
+        soma++;
+    }
+    return soma + fatorial(5);
+}

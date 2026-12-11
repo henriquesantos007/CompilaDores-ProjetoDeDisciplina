@@ -1,0 +1,14 @@
+var x = 3;
+var y = 4;
+fun calcula(a) {
+    var r = a;
+    r += 10;
+    r -= 2;
+    r /= 4;
+    return r;
+}
+main {
+    x *= y + 2;
+    x += calcula(10);
+    return x;
+}
