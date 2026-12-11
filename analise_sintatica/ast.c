@@ -79,6 +79,34 @@ Exp *criaOpBin(Operador op, Exp *esq, Exp *dir) {
     return exp;
 }
 
+Exp *criaMenorIgual(Exp *esq, Exp *dir) {
+    Exp *exp = malloc(sizeof(Exp));
+
+    if (exp == NULL) {
+        return NULL;
+    }
+
+    exp->tipo = NO_MENOR_IGUAL;
+    exp->dados.comp.esq = esq;
+    exp->dados.comp.dir = dir;
+
+    return exp;
+}
+
+Exp *criaMaiorIgual(Exp *esq, Exp *dir) {
+    Exp *exp = malloc(sizeof(Exp));
+
+    if (exp == NULL) {
+        return NULL;
+    }
+
+    exp->tipo = NO_MAIOR_IGUAL;
+    exp->dados.comp.esq = esq;
+    exp->dados.comp.dir = dir;
+
+    return exp;
+}
+
 /* =========================================================
    ARGUMENTOS E CHAMADAS DE FUNCAO
    ========================================================= */
@@ -128,6 +156,109 @@ Exp *criaChamada(const char *nome, Arg *argumentos, int numArgs) {
     return exp;
 }
 
+Exp *clonaExp(Exp *exp) {
+    if (exp == NULL) {
+        return NULL;
+    }
+
+    switch (exp->tipo) {
+        case NO_CONST:
+            return criaConst(exp->dados.valor);
+
+        case NO_IDENT:
+            return criaIdentificador(exp->dados.identificador);
+
+        case NO_OPBIN: {
+            Exp *esq = clonaExp(exp->dados.opbin.esq);
+            Exp *dir = clonaExp(exp->dados.opbin.dir);
+
+            if ((exp->dados.opbin.esq != NULL && esq == NULL) ||
+                (exp->dados.opbin.dir != NULL && dir == NULL)) {
+                liberaExp(esq);
+                liberaExp(dir);
+                return NULL;
+            }
+
+            Exp *copia = criaOpBin(exp->dados.opbin.op, esq, dir);
+
+            if (copia == NULL) {
+                liberaExp(esq);
+                liberaExp(dir);
+            }
+
+            return copia;
+        }
+
+        case NO_CHAMADA: {
+            Arg *novaLista = NULL;
+            Arg **ultimo = &novaLista;
+
+            for (Arg *arg = exp->dados.chamada.argumentos;
+                 arg != NULL; arg = arg->prox) {
+
+                Exp *novaExp = clonaExp(arg->expressao);
+
+                if (arg->expressao != NULL && novaExp == NULL) {
+                    liberaArgs(novaLista);
+                    return NULL;
+                }
+
+                Arg *novoArg = criaArg(novaExp);
+
+                if (novoArg == NULL) {
+                    liberaExp(novaExp);
+                    liberaArgs(novaLista);
+                    return NULL;
+                }
+
+                *ultimo = novoArg;
+                ultimo = &novoArg->prox;
+            }
+
+            Exp *copia = criaChamada(
+                exp->dados.chamada.nome,
+                novaLista,
+                exp->dados.chamada.numArgs
+            );
+
+            if (copia == NULL) {
+                liberaArgs(novaLista);
+            }
+
+            return copia;
+        }
+
+        case NO_MENOR_IGUAL:
+        case NO_MAIOR_IGUAL: {
+            Exp *esq = clonaExp(exp->dados.comp.esq);
+            Exp *dir = clonaExp(exp->dados.comp.dir);
+
+            if ((exp->dados.comp.esq != NULL && esq == NULL) ||
+                (exp->dados.comp.dir != NULL && dir == NULL)) {
+                liberaExp(esq);
+                liberaExp(dir);
+                return NULL;
+            }
+
+            Exp *copia;
+
+            if (exp->tipo == NO_MENOR_IGUAL) {
+                copia = criaMenorIgual(esq, dir);
+            } else {
+                copia = criaMaiorIgual(esq, dir);
+            }
+
+            if (copia == NULL) {
+                liberaExp(esq);
+                liberaExp(dir);
+            }
+
+            return copia;
+        }
+    }
+
+    return NULL;
+}
 /* =========================================================
    LIBERACAO E IMPRESSAO DE EXPRESSOES
    ========================================================= */
@@ -154,7 +285,13 @@ void liberaExp(Exp *exp) {
             free(exp->dados.chamada.nome);
             liberaArgs(exp->dados.chamada.argumentos);
             break;
+        case NO_MENOR_IGUAL:
+        case NO_MAIOR_IGUAL:
+            liberaExp(exp->dados.comp.esq);
+            liberaExp(exp->dados.comp.dir);
+            break;
     }
+
 
     free(exp);
 }
@@ -209,6 +346,22 @@ void imprimeExp(Exp *exp) {
                 arg = arg->prox;
             }
 
+            printf(")");
+            break;
+
+        case NO_MENOR_IGUAL:
+            printf("(");
+            imprimeExp(exp->dados.comp.esq);
+            printf(" <= ");
+            imprimeExp(exp->dados.comp.dir);
+            printf(")");
+            break;
+
+        case NO_MAIOR_IGUAL:
+            printf("(");
+            imprimeExp(exp->dados.comp.esq);
+            printf(" >= ");
+            imprimeExp(exp->dados.comp.dir);
             printf(")");
             break;
         }
@@ -351,6 +504,85 @@ Cmd *criaCmdAtrib(const char *nome, Exp *expressao) {
     return cmd;
 }
 
+Cmd *criaCmdFor(Cmd *init, Exp *condicao, Cmd *passo, Cmd *corpo) {
+    Cmd *cmd = malloc(sizeof(Cmd));
+
+    if (cmd == NULL) {
+        return NULL;
+    }
+
+    cmd->tipo = CMD_FOR;
+    cmd->dados.cmdFor.init = init;
+    cmd->dados.cmdFor.condicao = condicao;
+    cmd->dados.cmdFor.passo = passo;
+    cmd->dados.cmdFor.corpo = corpo;
+    cmd->prox = NULL;
+
+    return cmd;
+}
+
+Cmd *criaCmdAtribComp(const char *nome, Operador op, Exp *expressao) {
+    Cmd *cmd = malloc(sizeof(Cmd));
+
+    if (cmd == NULL) {
+        return NULL;
+    }
+
+    cmd->dados.cmdAtribComp.identificador = copiaString(nome);
+
+    if (cmd->dados.cmdAtribComp.identificador == NULL) {
+        free(cmd);
+        return NULL;
+    }
+
+    cmd->tipo = CMD_ATRIB_COMP;
+    cmd->dados.cmdAtribComp.op = op;
+    cmd->dados.cmdAtribComp.expressao = expressao;
+    cmd->prox = NULL;
+
+    return cmd;
+}
+
+Cmd *criaCmdInc(const char *nome) {
+    Cmd *cmd = malloc(sizeof(Cmd));
+
+    if (cmd == NULL) {
+        return NULL;
+    }
+
+    cmd->dados.cmdIncDec.identificador = copiaString(nome);
+
+    if (cmd->dados.cmdIncDec.identificador == NULL) {
+        free(cmd);
+        return NULL;
+    }
+
+    cmd->tipo = CMD_INC;
+    cmd->prox = NULL;
+
+    return cmd;
+}
+
+Cmd *criaCmdDec(const char *nome) {
+    Cmd *cmd = malloc(sizeof(Cmd));
+
+    if (cmd == NULL) {
+        return NULL;
+    }
+
+    cmd->dados.cmdIncDec.identificador = copiaString(nome);
+
+    if (cmd->dados.cmdIncDec.identificador == NULL) {
+        free(cmd);
+        return NULL;
+    }
+
+    cmd->tipo = CMD_DEC;
+    cmd->prox = NULL;
+
+    return cmd;
+}
+
 void liberaCmd(Cmd *cmd) {
     while (cmd != NULL) {
         Cmd *proximo = cmd->prox;
@@ -371,10 +603,57 @@ void liberaCmd(Cmd *cmd) {
                 free(cmd->dados.cmdAtrib.identificador);
                 liberaExp(cmd->dados.cmdAtrib.expressao);
                 break;
+
+            case CMD_FOR:
+                liberaCmd(cmd->dados.cmdFor.init);
+                liberaExp(cmd->dados.cmdFor.condicao);
+                liberaCmd(cmd->dados.cmdFor.passo);
+                liberaCmd(cmd->dados.cmdFor.corpo);
+                break;
+
+            case CMD_ATRIB_COMP:
+                free(cmd->dados.cmdAtribComp.identificador);
+                liberaExp(cmd->dados.cmdAtribComp.expressao);
+                break;
+
+            case CMD_INC:
+            case CMD_DEC:
+                free(cmd->dados.cmdIncDec.identificador);
+                break;
         }
 
         free(cmd);
         cmd = proximo;
+    }
+}
+static void imprimeCmdInline(Cmd *cmd) {
+    while (cmd != NULL) {
+        switch (cmd->tipo) {
+            case CMD_ATRIB:
+                printf("%s = ", cmd->dados.cmdAtrib.identificador);
+                imprimeExp(cmd->dados.cmdAtrib.expressao);
+                break;
+
+            case CMD_ATRIB_COMP:
+                printf("%s %s= ",
+                    cmd->dados.cmdAtribComp.identificador,
+                    operadorParaStr(cmd->dados.cmdAtribComp.op));
+                imprimeExp(cmd->dados.cmdAtribComp.expressao);
+                break;
+
+            case CMD_INC:
+                printf("%s++", cmd->dados.cmdIncDec.identificador);
+                break;
+
+            case CMD_DEC:
+                printf("%s--", cmd->dados.cmdIncDec.identificador);
+                break;
+
+            default:
+                break;
+        }
+
+        cmd = cmd->prox;
     }
 }
 
@@ -414,6 +693,42 @@ static void imprimeListaCmd(Cmd *cmd, int nivel) {
                 printf("%s = ", cmd->dados.cmdAtrib.identificador);
                 imprimeExp(cmd->dados.cmdAtrib.expressao);
                 printf(";\n");
+                break;
+
+            case CMD_FOR:
+                printf("for (");
+
+                imprimeCmdInline(cmd->dados.cmdFor.init);
+                printf("; ");
+
+                imprimeExp(cmd->dados.cmdFor.condicao);
+                printf("; ");
+
+                imprimeCmdInline(cmd->dados.cmdFor.passo);
+
+                printf(") {\n");
+
+                imprimeListaCmd(cmd->dados.cmdFor.corpo, nivel + 1);
+
+                imprimeIndentacao(nivel);
+                printf("}\n");
+                break;
+
+            case CMD_ATRIB_COMP:
+                printf("%s %s= ",
+                    cmd->dados.cmdAtribComp.identificador,
+                    operadorParaStr(cmd->dados.cmdAtribComp.op));
+
+                imprimeExp(cmd->dados.cmdAtribComp.expressao);
+                printf(";\n");
+                break;
+
+            case CMD_INC:
+                printf("%s++;\n", cmd->dados.cmdIncDec.identificador);
+                break;
+
+            case CMD_DEC:
+                printf("%s--;\n", cmd->dados.cmdIncDec.identificador);
                 break;
         }
 
