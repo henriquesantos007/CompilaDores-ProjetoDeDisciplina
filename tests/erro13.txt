@@ -1,0 +1,8 @@
+var a = 1;
+main {
+    if a <= b {
+        a = 2;
+    } else {
+    }
+    return a;
+}

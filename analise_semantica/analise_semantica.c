@@ -74,6 +74,18 @@ static void verificaFuncao(TabelaSimbolos *global, FunDecl *funDecl) {
     verificaExpressao(global, local, funDecl->expressaoFinal);
 }
 
+static void verificaVariavelAlterada(TabelaSimbolos *global, TabelaSimbolos *local, const char *nome) {
+    NoHash *simbolo = buscaVariavel(global, local, nome);
+    if (simbolo == NULL) {
+        fprintf(stderr, "Erro Semantico: A variavel '%s' nao foi declarada e nao pode ser alterada.\n", nome);
+        exit(1);
+    }
+    if (simbolo->tipo == SIMB_FUNCAO) {
+        fprintf(stderr, "Erro Semantico: '%s' e uma funcao e nao pode ser alterada.\n", nome);
+        exit(1);
+    }
+}
+
 static void verificaComandos(TabelaSimbolos *global, TabelaSimbolos *local, Cmd *cmd) {
     while (cmd != NULL) {
         if (cmd->tipo == CMD_ATRIB) {
@@ -100,6 +112,19 @@ static void verificaComandos(TabelaSimbolos *global, TabelaSimbolos *local, Cmd 
             verificaExpressao(global, local, cmd->dados.cmdWhile.condicao);
             verificaComandos(global, local, cmd->dados.cmdWhile.corpo);
         }
+        else if (cmd->tipo == CMD_FOR) {
+            verificaComandos(global, local, cmd->dados.cmdFor.init);
+            verificaExpressao(global, local, cmd->dados.cmdFor.condicao);
+            verificaComandos(global, local, cmd->dados.cmdFor.passo);
+            verificaComandos(global, local, cmd->dados.cmdFor.corpo);
+        }
+        else if (cmd->tipo == CMD_ATRIB_COMP) {
+            verificaExpressao(global, local, cmd->dados.cmdAtribComp.expressao);
+            verificaVariavelAlterada(global, local, cmd->dados.cmdAtribComp.identificador);
+        }
+        else if (cmd->tipo == CMD_INC || cmd->tipo == CMD_DEC) {
+            verificaVariavelAlterada(global, local, cmd->dados.cmdIncDec.identificador);
+        }
 
         cmd = cmd->prox;
     }
@@ -116,6 +141,10 @@ static void verificaExpressao(TabelaSimbolos *global, TabelaSimbolos *local, Exp
     else if (exp->tipo == NO_OPBIN) {
         verificaExpressao(global, local, exp->dados.opbin.esq);
         verificaExpressao(global, local, exp->dados.opbin.dir);
+    }
+    else if (exp->tipo == NO_MENOR_IGUAL || exp->tipo == NO_MAIOR_IGUAL) {
+        verificaExpressao(global, local, exp->dados.comp.esq);
+        verificaExpressao(global, local, exp->dados.comp.dir);
     }
     else if (exp->tipo == NO_IDENT) {
         NoHash *simbolo = buscaVariavel(global, local, exp->dados.identificador);
