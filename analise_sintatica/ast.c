@@ -348,6 +348,7 @@ void imprimeExp(Exp *exp) {
 
             printf(")");
             break;
+        }
 
         case NO_MENOR_IGUAL:
             printf("(");
@@ -364,7 +365,6 @@ void imprimeExp(Exp *exp) {
             imprimeExp(exp->dados.comp.dir);
             printf(")");
             break;
-        }
     }
 }
 
