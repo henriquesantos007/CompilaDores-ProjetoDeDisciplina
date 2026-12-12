@@ -251,16 +251,36 @@ static Exp *analisaExpSoma(Parser *parser) {
     return esq;
 }
 
+static int ehOperadorComparacao(TipoToken tipo) {
+    return tipo == MENOR ||
+           tipo == MAIOR ||
+           tipo == IGUAL_IGUAL ||
+           tipo == MENOR_IGUAL ||
+           tipo == MAIOR_IGUAL;
+}
+
 Exp *analisaExpressao(Parser *parser) {
     Exp *esq = analisaExpSoma(parser);
 
-    while (parser->atual.tipo == MENOR ||
-           parser->atual.tipo == MAIOR ||
-           parser->atual.tipo == IGUAL_IGUAL) {
+    while (ehOperadorComparacao(parser->atual.tipo)) {
+        Exp *dir;
+        Exp *nova;
 
-        Operador op = analisaOperador(parser);
-        Exp *dir = analisaExpSoma(parser);
-        Exp *nova = criaOpBin(op, esq, dir);
+        /* '<=' e '>=' viram nós próprios (NO_MENOR_IGUAL / NO_MAIOR_IGUAL),
+           expandidos depois pelo desugaring */
+        if (parser->atual.tipo == MENOR_IGUAL) {
+            avanca(parser);
+            dir = analisaExpSoma(parser);
+            nova = criaMenorIgual(esq, dir);
+        } else if (parser->atual.tipo == MAIOR_IGUAL) {
+            avanca(parser);
+            dir = analisaExpSoma(parser);
+            nova = criaMaiorIgual(esq, dir);
+        } else {
+            Operador op = analisaOperador(parser);
+            dir = analisaExpSoma(parser);
+            nova = criaOpBin(op, esq, dir);
+        }
 
         if (nova == NULL) {
             liberaExp(esq);
