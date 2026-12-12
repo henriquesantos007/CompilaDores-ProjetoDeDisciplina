@@ -1,0 +1,15 @@
+var i = 0;
+fun conta(n) {
+    var c = 0;
+    while n > 0 {
+        c++;
+        n--;
+    }
+    return c;
+}
+main {
+    i++;
+    i++;
+    i--;
+    return i + conta(7);
+}

@@ -84,6 +84,8 @@ static Token lerIdentificador(Lexer *lexer) {
         tipo = KW_VAR;
     } else if (tamanho == 4 && strncmp(nome, "main", tamanho) == 0) {
         tipo = KW_MAIN;
+    } else if (tamanho == 3 && strncmp(nome, "for", tamanho) == 0) {
+        tipo = KW_FOR;
     }
 
     return criaToken(lexer, tipo, inicio);
@@ -130,15 +132,53 @@ Token proximoToken(Lexer *lexer) {
             return criaToken(lexer, VIRGULA, inicio);
 
         case '+':
+            if (lexer->entrada[lexer->posicao] == '=') {
+                lexer->posicao++;
+                return criaToken(lexer, MAIS_IGUAL, inicio);
+            }
+            if (lexer->entrada[lexer->posicao] == '+') {
+                lexer->posicao++;
+                return criaToken(lexer, MAIS_MAIS, inicio);
+            }
+            return criaToken(lexer, OP, inicio);
+
         case '-':
+            if (lexer->entrada[lexer->posicao] == '=') {
+                lexer->posicao++;
+                return criaToken(lexer, MENOS_IGUAL, inicio);
+            }
+            if (lexer->entrada[lexer->posicao] == '-') {
+                lexer->posicao++;
+                return criaToken(lexer, MENOS_MENOS, inicio);
+            }
+            return criaToken(lexer, OP, inicio);
+
         case '*':
+            if (lexer->entrada[lexer->posicao] == '=') {
+                lexer->posicao++;
+                return criaToken(lexer, MULT_IGUAL, inicio);
+            }
+            return criaToken(lexer, OP, inicio);
+
         case '/':
+            if (lexer->entrada[lexer->posicao] == '=') {
+                lexer->posicao++;
+                return criaToken(lexer, DIV_IGUAL, inicio);
+            }
             return criaToken(lexer, OP, inicio);
 
         case '<':
+            if (lexer->entrada[lexer->posicao] == '=') {
+                lexer->posicao++;
+                return criaToken(lexer, MENOR_IGUAL, inicio);
+            }
             return criaToken(lexer, MENOR, inicio);
 
         case '>':
+            if (lexer->entrada[lexer->posicao] == '=') {
+                lexer->posicao++;
+                return criaToken(lexer, MAIOR_IGUAL, inicio);
+            }
             return criaToken(lexer, MAIOR, inicio);
 
         case '=':
@@ -169,6 +209,15 @@ const char *tipoTokenParaStr(TipoToken tipo) {
         case MENOR: return "MENOR";
         case MAIOR: return "MAIOR";
         case IGUAL_IGUAL: return "IGUAL_IGUAL";
+        case KW_FOR: return "KW_FOR";
+        case MAIS_IGUAL: return "MAIS_IGUAL";
+        case MENOS_IGUAL: return "MENOS_IGUAL";
+        case MULT_IGUAL: return "MULT_IGUAL";
+        case DIV_IGUAL: return "DIV_IGUAL";
+        case MAIS_MAIS: return "MAIS_MAIS";
+        case MENOS_MENOS: return "MENOS_MENOS";
+        case MAIOR_IGUAL: return "MAIOR_IGUAL";
+        case MENOR_IGUAL: return "MENOR_IGUAL";
         case KW_IF: return "KW_IF";
         case KW_ELSE: return "KW_ELSE";
         case KW_WHILE: return "KW_WHILE";

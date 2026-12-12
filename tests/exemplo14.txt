@@ -1,0 +1,23 @@
+var a = 5;
+var b = 5;
+var c = 9;
+fun maiorIgual(p, q) {
+    var r = 0;
+    if p >= q {
+        r = 1;
+    } else {
+    }
+    return r;
+}
+main {
+    if a <= b {
+        a = 100;
+    } else {
+        a = 0;
+    }
+    if c <= b {
+        a = 0;
+    } else {
+    }
+    return a + maiorIgual(c, b) + maiorIgual(b, 5) * 10 + maiorIgual(b, c) * 1000;
+}
