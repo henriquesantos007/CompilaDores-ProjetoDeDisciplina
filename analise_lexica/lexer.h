@@ -38,7 +38,11 @@ typedef enum {
     MAIS_MAIS,      // ++
     MENOS_MENOS,    // --
     MAIOR_IGUAL,    // >=
-    MENOR_IGUAL     // <=
+    MENOR_IGUAL,    // <=
+
+    // Vetores de inteiros pro projeto final
+    ABRE_COLCHETE,  // [
+    FECHA_COLCHETE  // ]
 } TipoToken;
 
 typedef struct {
