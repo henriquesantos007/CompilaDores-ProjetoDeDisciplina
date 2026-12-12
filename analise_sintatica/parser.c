@@ -600,6 +600,42 @@ static Cmd *analisaWhile(Parser *parser) {
     return cmd;
 }
 
+/* <for> ::= 'for' '(' <cmd_simples> ';' <exp> ';' <cmd_simples> ')'
+             '{' <cmd>* '}' */
+static Cmd *analisaFor(Parser *parser) {
+    exigeToken(parser, KW_FOR, "esperado 'for'");
+    exigeToken(parser, ABRE_PAR, "esperado '(' apos 'for'");
+
+    Cmd *init = analisaComandoSimples(parser, 0);
+
+    exigeToken(parser, PONTO_VIRGULA,
+               "esperado ';' apos a inicializacao do for");
+
+    Exp *condicao = analisaExpressao(parser);
+
+    exigeToken(parser, PONTO_VIRGULA,
+               "esperado ';' apos a condicao do for");
+
+    Cmd *passo = analisaComandoSimples(parser, 0);
+
+    exigeToken(parser, FECHA_PAR,
+               "esperado ')' apos o passo do for");
+
+    Cmd *corpo = analisaBloco(parser);
+
+    Cmd *cmd = criaCmdFor(init, condicao, passo, corpo);
+
+    if (cmd == NULL) {
+        liberaCmd(init);
+        liberaExp(condicao);
+        liberaCmd(passo);
+        liberaCmd(corpo);
+        verificaAlocacao(NULL);
+    }
+
+    return cmd;
+}
+
 static Cmd *analisaComando(Parser *parser) {
     verificaErroLexico(parser);
 
@@ -609,6 +645,9 @@ static Cmd *analisaComando(Parser *parser) {
 
         case KW_WHILE:
             return analisaWhile(parser);
+
+        case KW_FOR:
+            return analisaFor(parser);
 
         case IDENTIFICADOR:
             return analisaComandoSimples(parser, 1);
