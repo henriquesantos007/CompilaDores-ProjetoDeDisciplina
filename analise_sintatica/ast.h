@@ -20,7 +20,8 @@ typedef enum {
     NO_IDENT,
     NO_CHAMADA,     // Chamada de função: f(arg1, arg2, ...)
     NO_MENOR_IGUAL, // Açúcar sintático: A <= B
-    NO_MAIOR_IGUAL  // Açúcar sintático: A >= B
+    NO_MAIOR_IGUAL, // Açúcar sintático: A >= B
+    NO_ACESSO_VETOR // Extensão de Vetor: v[indice]
 } TipoNo;
 
 typedef struct Exp Exp;
@@ -50,19 +51,26 @@ struct Exp {
             Exp *esq;
             Exp *dir;
         } comp;              // NO_MENOR_IGUAL e NO_MAIOR_IGUAL
+        struct {
+            char *identificador;
+            Exp *indice;
+        } acessoVetor;       // NO_ACESSO_VETOR
     } dados;
 };
 
 // Lista encadeada de parâmetros formais na declaração de função
 typedef struct Param {
     char *nome;
+    int ehVetor;             // 0 = escalar (int), 1 = vetor (a[])
     struct Param *prox;
 } Param;
 
-// Declaração de variável (usada tanto globalmente quanto localmente em funções)
+// Declaração de variável (escalar ou vetor, global ou local)
 typedef struct VarDecl {
     char *identificador;
-    Exp *expressao;
+    Exp *expressao;          // NULL quando ehVetor == 1
+    int ehVetor;             // 0 = var x = exp;, 1 = var v[N];
+    int tamanho;             // Quantidade de elementos quando ehVetor == 1
     struct VarDecl *prox;
 } VarDecl;
 
@@ -74,7 +82,8 @@ typedef enum {
     CMD_FOR,
     CMD_ATRIB_COMP,
     CMD_INC,
-    CMD_DEC
+    CMD_DEC,
+    CMD_ATRIB_VETOR    // Pra extensão de vetor: v[indice] = expressao;
 } TipoCmd;
 
 typedef struct Cmd {
@@ -107,6 +116,11 @@ typedef struct Cmd {
         struct {
             char *identificador;
         } cmdIncDec;         // Usado por CMD_INC e CMD_DEC
+        struct {
+            char *identificador;
+            Exp *indice;
+            Exp *expressao;
+        } cmdAtribVetor;     // Usado por CMD_ATRIB_VETOR
     } dados;
     struct Cmd *prox;
 } Cmd;
@@ -150,6 +164,7 @@ Exp *criaIdentificador(const char *nome);
 Exp *criaChamada(const char *nome, Arg *argumentos, int numArgs);
 Exp *criaMenorIgual(Exp *esq, Exp *dir);
 Exp *criaMaiorIgual(Exp *esq, Exp *dir);
+Exp *criaAcessoVetor(const char *nome, Exp *indice);
 Exp *clonaExp(Exp *exp);
 Arg *criaArg(Exp *expressao);
 void liberaExp(Exp *exp);
@@ -159,9 +174,11 @@ const char *operadorParaStr(Operador op);
 
 // Funções de Parâmetros e Declarações
 Param *criaParam(const char *nome);
+Param *criaParamVetor(const char *nome);
 void liberaParams(Param *params);
 
 VarDecl *criaVarDecl(const char *nome, Exp *expressao);
+VarDecl *criaVarDeclVetor(const char *nome, int tamanho);
 void liberaVarDecl(VarDecl *varDecl);
 void imprimeVarDecl(VarDecl *varDecl);
 
@@ -184,6 +201,7 @@ Cmd *criaCmdFor(Cmd *init, Exp *condicao, Cmd *passo, Cmd *corpo);
 Cmd *criaCmdAtribComp(const char *nome, Operador op, Exp *expressao);
 Cmd *criaCmdInc(const char *nome);
 Cmd *criaCmdDec(const char *nome);
+Cmd *criaCmdAtribVetor(const char *nome, Exp *indice, Exp *expressao);
 void liberaCmd(Cmd *cmd);
 void imprimeCmd(Cmd *cmd);
 
