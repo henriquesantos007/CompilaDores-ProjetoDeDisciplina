@@ -13,7 +13,7 @@ gcc -std=c11 -Wall -Wextra -Werror \
     analise_lexica/lexer.c \
     analise_sintatica/parser.c analise_sintatica/ast.c \
     analise_semantica/analise_semantica.c analise_semantica/tabela_simbolos.c \
-    sintese/gerador.c \
+    sintese/desugar.c sintese/gerador.c \
     -o "$temporario/compilador"
 
 testar_arquivo() {
@@ -43,7 +43,7 @@ testar_erro() {
     printf 'OK: %s rejeitado (%s)\n' "$arquivo" "$(cat "$temporario/erro.txt")"
 }
 
-echo "Iniciando testes da linguagem Fun (Atividade 09)..."
+echo "Iniciando testes da Atividade 10 (acucar sintatico)..."
 
 testar_arquivo tests/exemplo01.txt 42
 testar_arquivo tests/exemplo02.txt 10
@@ -57,6 +57,10 @@ testar_arquivo tests/exemplo09.txt 55
 testar_arquivo tests/exemplo10.txt 29
 testar_arquivo tests/exemplo11.txt 130
 testar_arquivo tests/exemplo12.txt 10
+testar_arquivo tests/exemplo13.txt 22
+testar_arquivo tests/exemplo14.txt 111
+testar_arquivo tests/exemplo15.txt 8
+testar_arquivo tests/exemplo16.txt 179
 
 echo "Testando entradas invalidas..."
 
@@ -68,5 +72,10 @@ testar_erro tests/erro05.txt
 testar_erro tests/erro06.txt
 testar_erro tests/erro07.txt
 testar_erro tests/erro08.txt
+testar_erro tests/erro09.txt
+testar_erro tests/erro10.txt
+testar_erro tests/erro11.txt
+testar_erro tests/erro12.txt
+testar_erro tests/erro13.txt
 
 echo "Todos os testes passaram com sucesso!"

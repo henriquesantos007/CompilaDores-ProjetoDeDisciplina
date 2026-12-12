@@ -251,16 +251,36 @@ static Exp *analisaExpSoma(Parser *parser) {
     return esq;
 }
 
+static int ehOperadorComparacao(TipoToken tipo) {
+    return tipo == MENOR ||
+           tipo == MAIOR ||
+           tipo == IGUAL_IGUAL ||
+           tipo == MENOR_IGUAL ||
+           tipo == MAIOR_IGUAL;
+}
+
 Exp *analisaExpressao(Parser *parser) {
     Exp *esq = analisaExpSoma(parser);
 
-    while (parser->atual.tipo == MENOR ||
-           parser->atual.tipo == MAIOR ||
-           parser->atual.tipo == IGUAL_IGUAL) {
+    while (ehOperadorComparacao(parser->atual.tipo)) {
+        Exp *dir;
+        Exp *nova;
 
-        Operador op = analisaOperador(parser);
-        Exp *dir = analisaExpSoma(parser);
-        Exp *nova = criaOpBin(op, esq, dir);
+        /* '<=' e '>=' viram nós próprios (NO_MENOR_IGUAL / NO_MAIOR_IGUAL),
+           expandidos depois pelo desugaring */
+        if (parser->atual.tipo == MENOR_IGUAL) {
+            avanca(parser);
+            dir = analisaExpSoma(parser);
+            nova = criaMenorIgual(esq, dir);
+        } else if (parser->atual.tipo == MAIOR_IGUAL) {
+            avanca(parser);
+            dir = analisaExpSoma(parser);
+            nova = criaMaiorIgual(esq, dir);
+        } else {
+            Operador op = analisaOperador(parser);
+            dir = analisaExpSoma(parser);
+            nova = criaOpBin(op, esq, dir);
+        }
 
         if (nova == NULL) {
             liberaExp(esq);
@@ -459,27 +479,83 @@ static Cmd *analisaBloco(Parser *parser) {
     return comandos;
 }
 
-static Cmd *analisaAtribuicao(Parser *parser) {
+static Operador operadorAtribuicaoComposta(TipoToken tipo) {
+    switch (tipo) {
+        case MAIS_IGUAL:  return OP_SOMA;
+        case MENOS_IGUAL: return OP_SUB;
+        case MULT_IGUAL:  return OP_MULT;
+        case DIV_IGUAL:   return OP_DIV;
+        default:          return OP_SOMA;
+    }
+}
+
+/* <cmd_simples> ::= <id> '=' <exp>
+                   | <id> ('+=' | '-=' | '*=' | '/=') <exp>
+                   | <id> '++'
+                   | <id> '--'
+
+   Reaproveitado nos comandos comuns (terminados em ';') e na
+   inicialização e no passo do 'for', que não consomem o ';' aqui. */
+static Cmd *analisaComandoSimples(Parser *parser, int exigePontoVirgula) {
+    verificaErroLexico(parser);
+
     if (parser->atual.tipo != IDENTIFICADOR) {
-        erroSintatico(parser, "esperado identificador na atribuicao");
+        erroSintatico(parser, "esperado identificador no inicio do comando");
     }
 
     char *nome = copiaNome(parser->atual.lexema);
     avanca(parser);
 
-    exigeToken(parser, IGUAL, "esperado '=' na atribuicao");
+    verificaErroLexico(parser);
 
-    Exp *expressao = analisaExpressao(parser);
+    Cmd *cmd = NULL;
+    Exp *expressao = NULL;
 
-    exigeToken(parser, PONTO_VIRGULA,
-               "esperado ';' apos a atribuicao");
+    switch (parser->atual.tipo) {
+        case IGUAL:
+            avanca(parser);
+            expressao = analisaExpressao(parser);
+            cmd = criaCmdAtrib(nome, expressao);
+            break;
 
-    Cmd *cmd = criaCmdAtrib(nome, expressao);
+        case MAIS_IGUAL:
+        case MENOS_IGUAL:
+        case MULT_IGUAL:
+        case DIV_IGUAL: {
+            Operador op = operadorAtribuicaoComposta(parser->atual.tipo);
+            avanca(parser);
+            expressao = analisaExpressao(parser);
+            cmd = criaCmdAtribComp(nome, op, expressao);
+            break;
+        }
+
+        case MAIS_MAIS:
+            avanca(parser);
+            cmd = criaCmdInc(nome);
+            break;
+
+        case MENOS_MENOS:
+            avanca(parser);
+            cmd = criaCmdDec(nome);
+            break;
+
+        default:
+            free(nome);
+            erroSintatico(parser,
+                          "esperado '=', '+=', '-=', '*=', '/=', '++' ou '--' "
+                          "apos o identificador");
+            return NULL;
+    }
+
     free(nome);
 
     if (cmd == NULL) {
         liberaExp(expressao);
         verificaAlocacao(NULL);
+    }
+
+    if (exigePontoVirgula) {
+        exigeToken(parser, PONTO_VIRGULA, "esperado ';' apos o comando");
     }
 
     return cmd;
@@ -524,6 +600,42 @@ static Cmd *analisaWhile(Parser *parser) {
     return cmd;
 }
 
+/* <for> ::= 'for' '(' <cmd_simples> ';' <exp> ';' <cmd_simples> ')'
+             '{' <cmd>* '}' */
+static Cmd *analisaFor(Parser *parser) {
+    exigeToken(parser, KW_FOR, "esperado 'for'");
+    exigeToken(parser, ABRE_PAR, "esperado '(' apos 'for'");
+
+    Cmd *init = analisaComandoSimples(parser, 0);
+
+    exigeToken(parser, PONTO_VIRGULA,
+               "esperado ';' apos a inicializacao do for");
+
+    Exp *condicao = analisaExpressao(parser);
+
+    exigeToken(parser, PONTO_VIRGULA,
+               "esperado ';' apos a condicao do for");
+
+    Cmd *passo = analisaComandoSimples(parser, 0);
+
+    exigeToken(parser, FECHA_PAR,
+               "esperado ')' apos o passo do for");
+
+    Cmd *corpo = analisaBloco(parser);
+
+    Cmd *cmd = criaCmdFor(init, condicao, passo, corpo);
+
+    if (cmd == NULL) {
+        liberaCmd(init);
+        liberaExp(condicao);
+        liberaCmd(passo);
+        liberaCmd(corpo);
+        verificaAlocacao(NULL);
+    }
+
+    return cmd;
+}
+
 static Cmd *analisaComando(Parser *parser) {
     verificaErroLexico(parser);
 
@@ -534,8 +646,11 @@ static Cmd *analisaComando(Parser *parser) {
         case KW_WHILE:
             return analisaWhile(parser);
 
+        case KW_FOR:
+            return analisaFor(parser);
+
         case IDENTIFICADOR:
-            return analisaAtribuicao(parser);
+            return analisaComandoSimples(parser, 1);
 
         default:
             erroSintatico(parser, "comando nao reconhecido");

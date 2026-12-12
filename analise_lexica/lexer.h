@@ -27,7 +27,18 @@ typedef enum {
     VIRGULA,        // ,
     KW_FUN,         // fun
     KW_VAR,         // var
-    KW_MAIN         // main
+    KW_MAIN,        // main
+
+    // Açucar sintático
+    KW_FOR,         // laço for
+    MAIS_IGUAL,     // +=
+    MENOS_IGUAL,    // -=
+    MULT_IGUAL,     // *=
+    DIV_IGUAL,      // /=
+    MAIS_MAIS,      // ++
+    MENOS_MENOS,    // --
+    MAIOR_IGUAL,    // >=
+    MENOR_IGUAL     // <=
 } TipoToken;
 
 typedef struct {
