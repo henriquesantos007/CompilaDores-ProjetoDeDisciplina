@@ -156,6 +156,26 @@ Exp *criaChamada(const char *nome, Arg *argumentos, int numArgs) {
     return exp;
 }
 
+Exp *criaAcessoVetor(const char *nome, Exp *indice) {
+    Exp *exp = malloc(sizeof(Exp));
+
+    if (exp == NULL) {
+        return NULL;
+    }
+
+    exp->dados.acessoVetor.identificador = copiaString(nome);
+
+    if (exp->dados.acessoVetor.identificador == NULL) {
+        free(exp);
+        return NULL;
+    }
+
+    exp->tipo = NO_ACESSO_VETOR;
+    exp->dados.acessoVetor.indice = indice;
+
+    return exp;
+}
+
 Exp *clonaExp(Exp *exp) {
     if (exp == NULL) {
         return NULL;
@@ -192,7 +212,6 @@ Exp *clonaExp(Exp *exp) {
         case NO_CHAMADA: {
             Arg *novaLista = NULL;
             Arg **ultimo = &novaLista;
-
             for (Arg *arg = exp->dados.chamada.argumentos;
                  arg != NULL; arg = arg->prox) {
 
@@ -255,6 +274,25 @@ Exp *clonaExp(Exp *exp) {
 
             return copia;
         }
+
+        case NO_ACESSO_VETOR: {
+            Exp *indice = clonaExp(exp->dados.acessoVetor.indice);
+
+            if (exp->dados.acessoVetor.indice != NULL && indice == NULL) {
+                return NULL;
+            }
+
+            Exp *copia = criaAcessoVetor(
+                exp->dados.acessoVetor.identificador,
+                indice
+            );
+
+            if (copia == NULL) {
+                liberaExp(indice);
+            }
+
+            return copia;
+        }
     }
 
     return NULL;
@@ -289,6 +327,11 @@ void liberaExp(Exp *exp) {
         case NO_MAIOR_IGUAL:
             liberaExp(exp->dados.comp.esq);
             liberaExp(exp->dados.comp.dir);
+            break;
+
+        case NO_ACESSO_VETOR:
+            free(exp->dados.acessoVetor.identificador);
+            liberaExp(exp->dados.acessoVetor.indice);
             break;
     }
 
@@ -365,6 +408,12 @@ void imprimeExp(Exp *exp) {
             imprimeExp(exp->dados.comp.dir);
             printf(")");
             break;
+
+        case NO_ACESSO_VETOR:
+            printf("%s[", exp->dados.acessoVetor.identificador);
+            imprimeExp(exp->dados.acessoVetor.indice);
+            printf("]");
+            break;
     }
 }
 
@@ -385,7 +434,23 @@ Param *criaParam(const char *nome) {
         free(param);
         return NULL;
     }
+    param->ehVetor = 0;
+    param->prox = NULL;
 
+    return param;
+}
+
+Param *criaParamVetor(const char *nome) {
+    Param *param = malloc(sizeof(Param));
+    if (param == NULL) {
+        return NULL;
+    }
+    param->nome = copiaString(nome);
+    if (param->nome == NULL) {
+        free(param);
+        return NULL;
+    }
+    param->ehVetor = 1;
     param->prox = NULL;
 
     return param;
@@ -421,6 +486,31 @@ VarDecl *criaVarDecl(const char *nome, Exp *expressao) {
     }
 
     varDecl->expressao = expressao;
+    varDecl->ehVetor = 0;
+    varDecl->tamanho = 0;
+    varDecl->prox = NULL;
+
+
+    return varDecl;
+}
+
+VarDecl *criaVarDeclVetor(const char *nome, int tamanho) {
+    VarDecl *varDecl = malloc(sizeof(VarDecl));
+
+    if (varDecl == NULL) {
+        return NULL;
+    }
+
+    varDecl->identificador = copiaString(nome);
+
+    if (varDecl->identificador == NULL) {
+        free(varDecl);
+        return NULL;
+    }
+
+    varDecl->ehVetor = 1;
+    varDecl->tamanho = tamanho;
+    varDecl->expressao = NULL;
     varDecl->prox = NULL;
 
     return varDecl;
@@ -440,9 +530,15 @@ void liberaVarDecl(VarDecl *varDecl) {
 
 void imprimeVarDecl(VarDecl *varDecl) {
     while (varDecl != NULL) {
-        printf("var %s = ", varDecl->identificador);
-        imprimeExp(varDecl->expressao);
-        printf(";\n");
+        if (varDecl->ehVetor == 1) {
+            printf("var %s[%d];\n",
+                   varDecl->identificador,
+                   varDecl->tamanho);
+        } else {
+            printf("var %s = ", varDecl->identificador);
+            imprimeExp(varDecl->expressao);
+            printf(";\n");
+        }
 
         varDecl = varDecl->prox;
     }
@@ -499,6 +595,28 @@ Cmd *criaCmdAtrib(const char *nome, Exp *expressao) {
 
     cmd->tipo = CMD_ATRIB;
     cmd->dados.cmdAtrib.expressao = expressao;
+    cmd->prox = NULL;
+
+    return cmd;
+}
+
+Cmd *criaCmdAtribVetor(const char *nome, Exp *indice, Exp *expressao) {
+    Cmd *cmd = malloc(sizeof(Cmd));
+
+    if (cmd == NULL) {
+        return NULL;
+    }
+
+    cmd->dados.cmdAtribVetor.identificador = copiaString(nome);
+
+    if (cmd->dados.cmdAtribVetor.identificador == NULL) {
+        free(cmd);
+        return NULL;
+    }
+
+    cmd->tipo = CMD_ATRIB_VETOR;
+    cmd->dados.cmdAtribVetor.indice = indice;
+    cmd->dados.cmdAtribVetor.expressao = expressao;
     cmd->prox = NULL;
 
     return cmd;
@@ -603,6 +721,11 @@ void liberaCmd(Cmd *cmd) {
                 free(cmd->dados.cmdAtrib.identificador);
                 liberaExp(cmd->dados.cmdAtrib.expressao);
                 break;
+            case CMD_ATRIB_VETOR:
+                free(cmd->dados.cmdAtribVetor.identificador);
+                liberaExp(cmd->dados.cmdAtribVetor.indice);
+                liberaExp(cmd->dados.cmdAtribVetor.expressao);
+                break;
 
             case CMD_FOR:
                 liberaCmd(cmd->dados.cmdFor.init);
@@ -692,6 +815,13 @@ static void imprimeListaCmd(Cmd *cmd, int nivel) {
             case CMD_ATRIB:
                 printf("%s = ", cmd->dados.cmdAtrib.identificador);
                 imprimeExp(cmd->dados.cmdAtrib.expressao);
+                printf(";\n");
+                break;
+            case CMD_ATRIB_VETOR:
+                printf("%s[", cmd->dados.cmdAtribVetor.identificador);
+                imprimeExp(cmd->dados.cmdAtribVetor.indice);
+                printf("] = ");
+                imprimeExp(cmd->dados.cmdAtribVetor.expressao);
                 printf(";\n");
                 break;
 
@@ -795,6 +925,10 @@ void imprimeFunDecl(FunDecl *funDecl) {
 
     while (param != NULL) {
         printf("%s", param->nome);
+
+        if (param->ehVetor == 1) {
+            printf("[]");
+        }
 
         if (param->prox != NULL) {
             printf(", ");
