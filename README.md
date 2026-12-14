@@ -145,7 +145,7 @@ chmod +x tests/test_sintese.sh
 ```
 
 ### 🛠️ 2. Execução Manual Passo a Passo
-Para compilar e executar manualmente qualquer código-fonte da linguagem Fun:
+Para compilar e executar manualmente qualquer código-fonte da linguagem Fun estendida:
 
 **Passo A: Compilar o Motor do Compilador (C)**
 ```bash
