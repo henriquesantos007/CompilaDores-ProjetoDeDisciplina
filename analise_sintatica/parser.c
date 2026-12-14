@@ -183,6 +183,26 @@ static Exp *analisaPrim(Parser *parser) {
             return chamada;
         }
 
+        /* Leitura de elemento de vetor: <id> '[' <exp> ']' */
+        if (parser->atual.tipo == ABRE_COLCHETE) {
+            avanca(parser);
+
+            Exp *indice = analisaExpressao(parser);
+
+            exigeToken(parser, FECHA_COLCHETE,
+                       "esperado ']' apos o indice do vetor");
+
+            Exp *acesso = criaAcessoVetor(nome, indice);
+            free(nome);
+
+            if (acesso == NULL) {
+                liberaExp(indice);
+                verificaAlocacao(NULL);
+            }
+
+            return acesso;
+        }
+
         Exp *identificador = criaIdentificador(nome);
         free(nome);
 
@@ -308,7 +328,33 @@ static VarDecl *analisaVarDecl(Parser *parser) {
     char *nome = copiaNome(parser->atual.lexema);
     avanca(parser);
 
-    exigeToken(parser, IGUAL, "esperado '=' na declaracao");
+    /* Declaração de vetor: 'var' <id> '[' <num> ']' ';' */
+    if (parser->atual.tipo == ABRE_COLCHETE) {
+        avanca(parser);
+        verificaErroLexico(parser);
+
+        if (parser->atual.tipo != NUM) {
+            free(nome);
+            erroSintatico(parser, "esperado tamanho numerico do vetor");
+        }
+
+        int tamanho = atoi(parser->atual.lexema);
+        avanca(parser);
+
+        exigeToken(parser, FECHA_COLCHETE,
+                   "esperado ']' apos o tamanho do vetor");
+
+        exigeToken(parser, PONTO_VIRGULA,
+                   "esperado ';' apos a declaracao do vetor");
+
+        VarDecl *vetor = criaVarDeclVetor(nome, tamanho);
+        free(nome);
+
+        verificaAlocacao(vetor);
+        return vetor;
+    }
+
+    exigeToken(parser, IGUAL, "esperado '=' ou '[' na declaracao");
 
     Exp *expressao = analisaExpressao(parser);
 
@@ -349,7 +395,19 @@ static Param *analisaParametros(Parser *parser, int *quantidade) {
         char *nome = copiaNome(parser->atual.lexema);
         avanca(parser);
 
-        Param *novo = criaParam(nome);
+        /* Parâmetro vetor: <id> '[' ']' */
+        int ehVetor = 0;
+
+        if (parser->atual.tipo == ABRE_COLCHETE) {
+            avanca(parser);
+
+            exigeToken(parser, FECHA_COLCHETE,
+                       "esperado ']' apos '[' no parametro vetor");
+
+            ehVetor = 1;
+        }
+
+        Param *novo = ehVetor ? criaParamVetor(nome) : criaParam(nome);
         free(nome);
 
         if (novo == NULL) {
@@ -490,6 +548,7 @@ static Operador operadorAtribuicaoComposta(TipoToken tipo) {
 }
 
 /* <cmd_simples> ::= <id> '=' <exp>
+                   | <id> '[' <exp> ']' '=' <exp>
                    | <id> ('+=' | '-=' | '*=' | '/=') <exp>
                    | <id> '++'
                    | <id> '--'
@@ -509,6 +568,7 @@ static Cmd *analisaComandoSimples(Parser *parser, int exigePontoVirgula) {
     verificaErroLexico(parser);
 
     Cmd *cmd = NULL;
+    Exp *indice = NULL;
     Exp *expressao = NULL;
 
     switch (parser->atual.tipo) {
@@ -516,6 +576,19 @@ static Cmd *analisaComandoSimples(Parser *parser, int exigePontoVirgula) {
             avanca(parser);
             expressao = analisaExpressao(parser);
             cmd = criaCmdAtrib(nome, expressao);
+            break;
+
+        case ABRE_COLCHETE:
+            avanca(parser);
+            indice = analisaExpressao(parser);
+
+            exigeToken(parser, FECHA_COLCHETE,
+                       "esperado ']' apos o indice do vetor");
+            exigeToken(parser, IGUAL,
+                       "esperado '=' na atribuicao ao elemento do vetor");
+
+            expressao = analisaExpressao(parser);
+            cmd = criaCmdAtribVetor(nome, indice, expressao);
             break;
 
         case MAIS_IGUAL:
@@ -542,7 +615,7 @@ static Cmd *analisaComandoSimples(Parser *parser, int exigePontoVirgula) {
         default:
             free(nome);
             erroSintatico(parser,
-                          "esperado '=', '+=', '-=', '*=', '/=', '++' ou '--' "
+                          "esperado '=', '[', '+=', '-=', '*=', '/=', '++' ou '--' "
                           "apos o identificador");
             return NULL;
     }
@@ -550,6 +623,7 @@ static Cmd *analisaComandoSimples(Parser *parser, int exigePontoVirgula) {
     free(nome);
 
     if (cmd == NULL) {
+        liberaExp(indice);
         liberaExp(expressao);
         verificaAlocacao(NULL);
     }
