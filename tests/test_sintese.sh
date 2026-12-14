@@ -43,7 +43,7 @@ testar_erro() {
     printf 'OK: %s rejeitado (%s)\n' "$arquivo" "$(cat "$temporario/erro.txt")"
 }
 
-echo "Iniciando testes da Atividade 10 (acucar sintatico)..."
+echo "Iniciando testes do Projeto Final (vetores de inteiros)..."
 
 testar_arquivo tests/exemplo01.txt 42
 testar_arquivo tests/exemplo02.txt 10
@@ -61,6 +61,10 @@ testar_arquivo tests/exemplo13.txt 22
 testar_arquivo tests/exemplo14.txt 111
 testar_arquivo tests/exemplo15.txt 8
 testar_arquivo tests/exemplo16.txt 179
+testar_arquivo tests/exemplo17.txt 150
+testar_arquivo tests/exemplo18.txt 42
+testar_arquivo tests/exemplo19.txt 60
+testar_arquivo tests/exemplo20.txt 1350
 
 echo "Testando entradas invalidas..."
 
@@ -77,5 +81,10 @@ testar_erro tests/erro10.txt
 testar_erro tests/erro11.txt
 testar_erro tests/erro12.txt
 testar_erro tests/erro13.txt
+testar_erro tests/erro14.txt
+testar_erro tests/erro15.txt
+testar_erro tests/erro16.txt
+testar_erro tests/erro17.txt
+testar_erro tests/erro18.txt
 
 echo "Todos os testes passaram com sucesso!"

@@ -33,6 +33,11 @@ static Exp *desugarExp(Exp *exp) {
             return exp;
         }
 
+        case NO_ACESSO_VETOR:
+            // v[E]: o nó é mantido, mas o índice pode conter açúcar (ex: v[i <= j])
+            exp->dados.acessoVetor.indice = desugarExp(exp->dados.acessoVetor.indice);
+            return exp;
+
         case NO_MENOR_IGUAL:
         case NO_MAIOR_IGUAL: {
             // A <= B vira (A < B) + (A == B)
@@ -83,6 +88,13 @@ static Cmd *desugarComandos(Cmd *cmd) {
     switch (cmd->tipo) {
         case CMD_ATRIB:
             cmd->dados.cmdAtrib.expressao = desugarExp(cmd->dados.cmdAtrib.expressao);
+            cmd->prox = desugarComandos(cmd->prox);
+            return cmd;
+
+        case CMD_ATRIB_VETOR:
+            // v[I] = E: o comando é mantido; índice e valor podem conter açúcar
+            cmd->dados.cmdAtribVetor.indice = desugarExp(cmd->dados.cmdAtribVetor.indice);
+            cmd->dados.cmdAtribVetor.expressao = desugarExp(cmd->dados.cmdAtribVetor.expressao);
             cmd->prox = desugarComandos(cmd->prox);
             return cmd;
 
@@ -162,9 +174,16 @@ static Cmd *desugarComandos(Cmd *cmd) {
     return cmd;
 }
 
+// Vetores (var v[N];) não têm expressão de inicialização: só escalares passam pelo desugarExp
+static void desugarVarDecl(VarDecl *var) {
+    if (var->expressao != NULL) {
+        var->expressao = desugarExp(var->expressao);
+    }
+}
+
 static void desugarVarDecls(VarDecl *var) {
     while (var != NULL) {
-        var->expressao = desugarExp(var->expressao);
+        desugarVarDecl(var);
         var = var->prox;
     }
 }
@@ -175,7 +194,7 @@ void desugarProgram(Program *programa) {
     Decl *decl = programa->declaracoes;
     while (decl != NULL) {
         if (decl->tipo == DECL_VAR) {
-            decl->dados.varDecl->expressao = desugarExp(decl->dados.varDecl->expressao);
+            desugarVarDecl(decl->dados.varDecl);
         } else if (decl->tipo == DECL_FUN) {
             FunDecl *fun = decl->dados.funDecl;
             desugarVarDecls(fun->locais);

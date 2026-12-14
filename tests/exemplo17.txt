@@ -1,0 +1,12 @@
+var v[5];
+var i = 0;
+var soma = 0;
+main {
+    for (i = 0; i < 5; i++) {
+        v[i] = (i + 1) * 10;
+    }
+    for (i = 0; i < 5; i++) {
+        soma += v[i];
+    }
+    return soma;
+}

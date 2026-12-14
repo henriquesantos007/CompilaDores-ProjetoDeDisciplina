@@ -1,0 +1,27 @@
+var v[5];
+var aux = 0;
+fun bubbleSort(a[], n) {
+    var i = 0;
+    var j = 0;
+    var tmp = 0;
+    for (i = 0; i < n - 1; i++) {
+        for (j = 0; j < n - 1 - i; j++) {
+            if a[j] > a[j + 1] {
+                tmp = a[j];
+                a[j] = a[j + 1];
+                a[j + 1] = tmp;
+            } else {
+            }
+        }
+    }
+    return 0;
+}
+main {
+    v[0] = 50;
+    v[1] = 10;
+    v[2] = 40;
+    v[3] = 20;
+    v[4] = 30;
+    aux = bubbleSort(v, 5);
+    return v[0] * 100 + v[2] * 10 + v[4];
+}
