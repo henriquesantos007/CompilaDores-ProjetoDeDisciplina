@@ -1,0 +1,4 @@
+var v[3];
+main {
+    return v + 1;
+}
