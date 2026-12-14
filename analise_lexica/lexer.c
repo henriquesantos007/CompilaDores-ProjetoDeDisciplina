@@ -125,6 +125,12 @@ Token proximoToken(Lexer *lexer) {
         case '}':
             return criaToken(lexer, FECHA_CHAVE, inicio);
 
+        case '[':
+            return criaToken(lexer, ABRE_COLCHETE, inicio);
+
+        case ']':
+            return criaToken(lexer, FECHA_COLCHETE, inicio);
+
         case ';':
             return criaToken(lexer, PONTO_VIRGULA, inicio);
 
@@ -206,6 +212,8 @@ const char *tipoTokenParaStr(TipoToken tipo) {
         case ERRO: return "ERRO";
         case ABRE_CHAVE: return "ABRE_CHAVE";
         case FECHA_CHAVE: return "FECHA_CHAVE";
+        case ABRE_COLCHETE: return "ABRE_COLCHETE";
+        case FECHA_COLCHETE: return "FECHA_COLCHETE";
         case MENOR: return "MENOR";
         case MAIOR: return "MAIOR";
         case IGUAL_IGUAL: return "IGUAL_IGUAL";
