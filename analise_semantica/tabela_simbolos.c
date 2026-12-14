@@ -52,6 +52,12 @@ void liberaTabelaSimbolos(TabelaSimbolos *tabela) {
 
 // Cria um nó com valores padrão e coloca no início da lista da gaveta
 static NoHash *inserirNo(TabelaSimbolos *tabela, const char *nome, TipoSimbolo tipo) {
+    // Redeclaração no mesmo escopo é erro semântico
+    if (buscarSimbolo(tabela, nome) != NULL) {
+        fprintf(stderr, "Erro Semantico: '%s' ja foi declarado neste escopo.\n", nome);
+        exit(1);
+    }
+
     unsigned int indice = calcularHash(nome);
 
     NoHash *novo_no = malloc(sizeof(NoHash));
@@ -70,6 +76,7 @@ static NoHash *inserirNo(TabelaSimbolos *tabela, const char *nome, TipoSimbolo t
 
     novo_no->tipo = tipo;
     novo_no->offset = 0;
+    novo_no->tamanho = 0;
     novo_no->num_params = 0;
     novo_no->num_locais = 0;
     novo_no->tabela_local = NULL;
@@ -88,6 +95,24 @@ void inserirVarGlobal(TabelaSimbolos *tabela, const char *nome) {
 void inserirVarLocal(TabelaSimbolos *tabela, const char *nome, int offset) {
     NoHash *no = inserirNo(tabela, nome, SIMB_VAR_LOCAL);
     no->offset = offset;
+}
+
+void inserirArrayGlobal(TabelaSimbolos *tabela, const char *nome, int tamanho) {
+    NoHash *no = inserirNo(tabela, nome, SIMB_ARRAY_GLOBAL);
+    no->offset = 0;
+    no->tamanho = tamanho;
+}
+
+void inserirArrayLocal(TabelaSimbolos *tabela, const char *nome, int offset, int tamanho) {
+    NoHash *no = inserirNo(tabela, nome, SIMB_ARRAY_LOCAL);
+    no->offset = offset;
+    no->tamanho = tamanho;
+}
+
+void inserirArrayParam(TabelaSimbolos *tabela, const char *nome, int offset) {
+    NoHash *no = inserirNo(tabela, nome, SIMB_ARRAY_PARAM);
+    no->offset = offset;
+    no->tamanho = 0;
 }
 
 void inserirFuncao(TabelaSimbolos *tabela, const char *nome,
