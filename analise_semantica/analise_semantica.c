@@ -18,6 +18,33 @@ static NoHash *buscaVariavel(TabelaSimbolos *global, TabelaSimbolos *local, cons
     return simbolo;
 }
 
+static int ehSimboloVetor(const NoHash *simbolo) {
+    return simbolo->tipo == SIMB_ARRAY_GLOBAL ||
+           simbolo->tipo == SIMB_ARRAY_LOCAL ||
+           simbolo->tipo == SIMB_ARRAY_PARAM;
+}
+
+static void exigeTamanhoVetorValido(const VarDecl *var) {
+    if (var->tamanho <= 0) {
+        fprintf(stderr, "Erro Semantico: O vetor '%s' deve ter tamanho maior que zero (recebeu %d).\n",
+                var->identificador, var->tamanho);
+        exit(1);
+    }
+}
+
+// Valida que 'nome' existe e é um vetor (usado em v[i] e v[i] = exp)
+static void verificaSimboloVetor(TabelaSimbolos *global, TabelaSimbolos *local, const char *nome) {
+    NoHash *simbolo = buscaVariavel(global, local, nome);
+    if (simbolo == NULL) {
+        fprintf(stderr, "Erro Semantico: O vetor '%s' nao foi declarado antes do uso.\n", nome);
+        exit(1);
+    }
+    if (!ehSimboloVetor(simbolo)) {
+        fprintf(stderr, "Erro Semantico: '%s' nao e um vetor e nao pode ser indexado.\n", nome);
+        exit(1);
+    }
+}
+
 // Função principal da análise semântica
 TabelaSimbolos *analisarSemantica(Program *programa) {
     TabelaSimbolos *global = criaTabelaSimbolos();
@@ -27,8 +54,13 @@ TabelaSimbolos *analisarSemantica(Program *programa) {
     while (decl != NULL) {
         if (decl->tipo == DECL_VAR) {
             VarDecl *var = decl->dados.varDecl;
-            verificaExpressao(global, NULL, var->expressao);
-            inserirVarGlobal(global, var->identificador);
+            if (var->ehVetor) {
+                exigeTamanhoVetorValido(var);
+                inserirArrayGlobal(global, var->identificador, var->tamanho);
+            } else {
+                verificaExpressao(global, NULL, var->expressao);
+                inserirVarGlobal(global, var->identificador);
+            }
         }
         else if (decl->tipo == DECL_FUN) {
             verificaFuncao(global, decl->dados.funDecl);
@@ -46,27 +78,47 @@ TabelaSimbolos *analisarSemantica(Program *programa) {
 
 static void verificaFuncao(TabelaSimbolos *global, FunDecl *funDecl) {
     TabelaSimbolos *local = criaTabelaSimbolos();
-    int L = funDecl->numLocais;
+
+    // Total de slots de 8 bytes locais: 1 por escalar, 'tamanho' por vetor
+    int totalSlotsLocais = 0;
+    for (VarDecl *var = funDecl->locais; var != NULL; var = var->prox) {
+        if (var->ehVetor) {
+            exigeTamanhoVetorValido(var);
+            totalSlotsLocais += var->tamanho;
+        } else {
+            totalSlotsLocais += 1;
+        }
+    }
 
     // Registra a função antes do corpo para permitir recursão
-    inserirFuncao(global, funDecl->nome, funDecl->numParams, L, local);
+    inserirFuncao(global, funDecl->nome, funDecl->numParams, totalSlotsLocais, local);
 
-    // Parâmetros: offset = (L + 2 + j) * 8
+    // Parâmetros: offset = (totalSlotsLocais + 2 + j) * 8
     int j = 0;
     Param *param = funDecl->parametros;
     while (param != NULL) {
-        inserirVarLocal(local, param->nome, (L + 2 + j) * 8);
+        int offset = (totalSlotsLocais + 2 + j) * 8;
+        if (param->ehVetor) {
+            inserirArrayParam(local, param->nome, offset);
+        } else {
+            inserirVarLocal(local, param->nome, offset);
+        }
         j++;
         param = param->prox;
     }
 
-    // Variáveis locais: offset = i * 8
-    int i = 0;
+    // Variáveis locais: offset = slotAtual * 8
+    int slotAtual = 0;
     VarDecl *var = funDecl->locais;
     while (var != NULL) {
-        verificaExpressao(global, local, var->expressao);
-        inserirVarLocal(local, var->identificador, i * 8);
-        i++;
+        if (var->ehVetor) {
+            inserirArrayLocal(local, var->identificador, slotAtual * 8, var->tamanho);
+            slotAtual += var->tamanho;
+        } else {
+            verificaExpressao(global, local, var->expressao);
+            inserirVarLocal(local, var->identificador, slotAtual * 8);
+            slotAtual += 1;
+        }
         var = var->prox;
     }
 
@@ -82,6 +134,10 @@ static void verificaVariavelAlterada(TabelaSimbolos *global, TabelaSimbolos *loc
     }
     if (simbolo->tipo == SIMB_FUNCAO) {
         fprintf(stderr, "Erro Semantico: '%s' e uma funcao e nao pode ser alterada.\n", nome);
+        exit(1);
+    }
+    if (ehSimboloVetor(simbolo)) {
+        fprintf(stderr, "Erro Semantico: '%s' e um vetor e nao pode ser alterado sem indice.\n", nome);
         exit(1);
     }
 }
@@ -102,6 +158,16 @@ static void verificaComandos(TabelaSimbolos *global, TabelaSimbolos *local, Cmd 
                         cmd->dados.cmdAtrib.identificador);
                 exit(1);
             }
+            if (ehSimboloVetor(simbolo)) {
+                fprintf(stderr, "Erro Semantico: '%s' e um vetor e nao pode receber atribuicao sem indice.\n",
+                        cmd->dados.cmdAtrib.identificador);
+                exit(1);
+            }
+        }
+        else if (cmd->tipo == CMD_ATRIB_VETOR) {
+            verificaExpressao(global, local, cmd->dados.cmdAtribVetor.indice);
+            verificaExpressao(global, local, cmd->dados.cmdAtribVetor.expressao);
+            verificaSimboloVetor(global, local, cmd->dados.cmdAtribVetor.identificador);
         }
         else if (cmd->tipo == CMD_IF) {
             verificaExpressao(global, local, cmd->dados.cmdIf.condicao);
@@ -159,6 +225,15 @@ static void verificaExpressao(TabelaSimbolos *global, TabelaSimbolos *local, Exp
                     exp->dados.identificador);
             exit(1);
         }
+        if (ehSimboloVetor(simbolo)) {
+            fprintf(stderr, "Erro Semantico: '%s' e um vetor e so pode ser usado com indice ou como argumento de funcao.\n",
+                    exp->dados.identificador);
+            exit(1);
+        }
+    }
+    else if (exp->tipo == NO_ACESSO_VETOR) {
+        verificaExpressao(global, local, exp->dados.acessoVetor.indice);
+        verificaSimboloVetor(global, local, exp->dados.acessoVetor.identificador);
     }
     else if (exp->tipo == NO_CHAMADA) {
         // Funções ficam sempre na tabela global
@@ -182,6 +257,15 @@ static void verificaExpressao(TabelaSimbolos *global, TabelaSimbolos *local, Exp
 
         Arg *arg = exp->dados.chamada.argumentos;
         while (arg != NULL) {
+            // Um vetor só é aceito quando passado diretamente como argumento
+            // (por referência); o nome dele continua sendo checado quanto à declaração
+            if (arg->expressao != NULL && arg->expressao->tipo == NO_IDENT) {
+                NoHash *simboloArg = buscaVariavel(global, local, arg->expressao->dados.identificador);
+                if (simboloArg != NULL && ehSimboloVetor(simboloArg)) {
+                    arg = arg->prox;
+                    continue;
+                }
+            }
             verificaExpressao(global, local, arg->expressao);
             arg = arg->prox;
         }
