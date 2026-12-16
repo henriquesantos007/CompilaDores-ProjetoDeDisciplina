@@ -18,8 +18,8 @@ Os dois links abrem só para quem recebeu acesso.
 
 | Jogador | Quem | Slides | Tempo |
 |---|---|---|---|
-| P1 | Allan | 1 a 4: capa, evolução, pipeline, léxico e AST | 3:05 |
-| P2 | Maria Eloiza | 5 e 6: sintático e desugaring | 3:10 |
+| P1 | Maria Eloiza | 1 a 4: capa, evolução, pipeline, léxico e AST | 3:05 |
+| P2 | Allan | 5 e 6: sintático e desugaring | 3:10 |
 | P3 | Vinicius | 7 e 8: tabela de símbolos e stack frame | 3:30 |
 | P4 | Luiz Henrique | 9 a 12: gerador, vetores, demonstração e encerramento | 3:50 |
 
